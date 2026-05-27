@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Control de Pallets</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&display=swap');
+:root{
+  --bg:#0f1117;--surf:#1a1d27;--surf2:#222636;--border:#2e334a;
+  --acc:#f5a623;--acc2:#e8891a;--text:#e8eaf0;--muted:#7a8099;
+  --ok:#2ecc71;--err:#e74c3c;--r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;min-height:100vh;}
+header{background:var(--surf);border-bottom:2px solid var(--acc);padding:13px 18px;display:flex;align-items:center;gap:12px;}
+.hico{width:38px;height:38px;background:var(--acc);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;}
+header h1{font-family:'Barlow Condensed',sans-serif;font-size:1.4rem;font-weight:800;letter-spacing:1px;}
+header span{font-size:0.78rem;color:var(--muted);}
+.tabs{display:flex;background:var(--surf);border-bottom:1px solid var(--border);padding:0 10px;gap:2px;overflow-x:auto;}
+.tab-btn{background:none;border:none;color:var(--muted);font-family:'Barlow Condensed',sans-serif;font-size:0.93rem;font-weight:600;letter-spacing:.4px;padding:12px 14px;cursor:pointer;border-bottom:3px solid transparent;transition:all .2s;white-space:nowrap;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--acc);border-bottom-color:var(--acc);}
+.tab-content{display:none;padding:16px 13px;max-width:720px;margin:0 auto;}
+.tab-content.active{display:block;}
+.card{background:var(--surf);border:1px solid var(--border);border-radius:var(--r);padding:17px;margin-bottom:14px;}
+.card-title{font-family:'Barlow Condensed',sans-serif;font-size:1rem;font-weight:700;color:var(--acc);margin-bottom:13px;display:flex;align-items:center;gap:7px;}
+label{display:block;font-size:0.73rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px;}
+input{width:100%;background:var(--surf2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Barlow',sans-serif;font-size:0.92rem;padding:9px 11px;outline:none;transition:border-color .2s;}
+input:focus{border-color:var(--acc);}
+input::placeholder{color:var(--muted);}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:12px;}
+/* REVISADO */
+.revisado-box{display:flex;align-items:center;justify-content:space-between;background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:14px;cursor:pointer;transition:all .2s;user-select:none;}
+.revisado-box.checked{background:rgba(46,204,113,.08);border-color:var(--ok);}
+.revisado-left{display:flex;align-items:center;gap:11px;}
+.revisado-icon{font-size:1.4rem;}
+.revisado-label{font-family:'Barlow Condensed',sans-serif;font-size:1rem;font-weight:700;}
+.revisado-box.checked .revisado-label{color:var(--ok);}
+.revisado-sub{font-size:0.75rem;color:var(--muted);margin-top:2px;}
+.revisado-box.checked .revisado-sub{color:rgba(46,204,113,.7);}
+.toggle{width:44px;height:24px;background:var(--border);border-radius:12px;position:relative;transition:background .2s;flex-shrink:0;}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .2s;}
+.revisado-box.checked .toggle{background:var(--ok);}
+.revisado-box.checked .toggle::after{transform:translateX(20px);}
+/* INSUMOS */
+.ins-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;}
+.ins-badge{background:var(--acc);color:#0f1117;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:0.82rem;padding:2px 10px;border-radius:20px;}
+.ins-item{background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:12px 12px 10px;margin-bottom:8px;position:relative;animation:sIn .18s ease;}
+@keyframes sIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.ins-num{position:absolute;top:9px;left:11px;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:0.7rem;color:var(--acc);}
+.btn-rm{position:absolute;top:6px;right:7px;background:none;border:none;color:var(--muted);font-size:1rem;cursor:pointer;padding:2px 7px;border-radius:4px;transition:all .15s;}
+.btn-rm:hover{background:var(--err);color:#fff;}
+.ins-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px;}
+.ins-grid .s2{grid-column:1/-1;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-size:0.95rem;font-weight:700;letter-spacing:.4px;cursor:pointer;transition:all .18s;}
+.btn-primary{background:var(--acc);color:#0f1117;width:100%;justify-content:center;font-size:1.05rem;}
+.btn-primary:hover{background:var(--acc2);transform:translateY(-1px);}
+.btn-add{background:transparent;color:var(--ok);border:1px dashed var(--ok);width:100%;justify-content:center;margin-top:3px;}
+.btn-add:hover{background:rgba(46,204,113,.1);}
+.btn-out{background:transparent;color:var(--acc);border:1px solid var(--acc);}
+.btn-out:hover{background:var(--acc);color:#0f1117;}
+.btn-do{background:transparent;color:var(--err);border:1px solid var(--err);}
+.btn-do:hover{background:var(--err);color:#fff;}
+.btn-green{background:transparent;color:var(--ok);border:1px solid var(--ok);}
+.btn-green:hover{background:var(--ok);color:#0f1117;}
+.btn-row{display:flex;gap:8px;width:100%;flex-wrap:wrap;}
+.btn-row .btn{flex:1;justify-content:center;min-width:110px;}
+#qr-result-section{display:none;}
+.qr-box{display:flex;flex-direction:column;align-items:center;gap:13px;}
+#qrcode canvas,#qrcode img{border-radius:7px;border:3px solid var(--acc);padding:7px;background:#fff;}
+.pal-badge{background:var(--acc);color:#0f1117;font-family:'Barlow Condensed',sans-serif;font-size:1.35rem;font-weight:800;padding:4px 18px;border-radius:5px;letter-spacing:1px;}
+.dsummary{width:100%;background:var(--surf2);border-radius:var(--r);overflow:hidden;border:1px solid var(--border);}
+.drow{display:flex;padding:8px 12px;border-bottom:1px solid var(--border);font-size:0.87rem;}
+.drow:last-child{border-bottom:none;}
+.dlbl{color:var(--muted);width:105px;flex-shrink:0;font-size:0.74rem;text-transform:uppercase;letter-spacing:.4px;padding-top:1px;}
+.dval{color:var(--text);font-weight:500;}
+.ins-table{width:100%;border-collapse:collapse;font-size:0.82rem;}
+.ins-table th{background:var(--border);color:var(--muted);text-transform:uppercase;font-size:0.69rem;letter-spacing:.5px;padding:7px 8px;text-align:left;}
+.ins-table td{padding:8px 8px;border-bottom:1px solid var(--border);color:var(--text);}
+.ins-table tr:last-child td{border-bottom:none;}
+.ins-table tr:nth-child(even) td{background:rgba(255,255,255,.02);}
+.tag-cod{font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--acc);}
+.estado-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:20px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.88rem;}
+.estado-ok{background:rgba(46,204,113,.15);color:var(--ok);border:1px solid rgba(46,204,113,.3);}
+.estado-pend{background:rgba(245,166,35,.12);color:var(--acc);border:1px solid rgba(245,166,35,.3);}
+/* HISTORIAL */
+.search-bar{position:relative;margin-bottom:13px;}
+.search-bar input{padding-left:34px;}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);}
+.hist-item{background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:12px 13px;margin-bottom:8px;cursor:pointer;transition:border-color .2s;}
+.hist-item:hover{border-color:var(--acc);}
+.hist-item.revisado{border-left:3px solid var(--ok);}
+.hist-item.pendiente{border-left:3px solid var(--acc);}
+.hist-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap;}
+.hist-pal{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:1.05rem;color:var(--acc);}
+.hist-date{font-size:0.77rem;color:var(--muted);}
+.hist-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;}
+.hist-tag{background:var(--border);color:var(--text);font-size:0.73rem;padding:2px 8px;border-radius:4px;}
+.hist-empty{text-align:center;padding:36px 20px;color:var(--muted);font-size:0.88rem;}
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;align-items:center;justify-content:center;padding:14px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surf);border:1px solid var(--border);border-radius:var(--r);width:100%;max-width:500px;max-height:90vh;overflow-y:auto;}
+.modal-header{padding:15px 17px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.modal-title{font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;font-weight:700;color:var(--acc);}
+.modal-close{background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;padding:2px 8px;border-radius:4px;}
+.modal-close:hover{background:var(--err);color:#fff;}
+.modal-body{padding:17px;}
+/* SCANNER */
+#reader{width:100%;border-radius:8px;overflow:hidden;}
+#reader video{border-radius:8px;}
+.scan-result-box{display:none;margin-top:14px;}
+.result-ok{display:flex;align-items:center;gap:10px;background:rgba(46,204,113,.1);border:1px solid var(--ok);border-radius:8px;padding:11px 13px;margin-bottom:13px;}
+.ok-ico{width:28px;height:28px;background:var(--ok);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.result-ok-txt{font-family:'Barlow Condensed',sans-serif;font-size:1.05rem;font-weight:700;color:var(--ok);}
+.scan-pal-num{background:var(--acc);color:#0f1117;font-family:'Barlow Condensed',sans-serif;font-size:1.5rem;font-weight:900;padding:6px 20px;border-radius:6px;letter-spacing:2px;text-align:center;margin-bottom:13px;}
+.scan-err-box{display:none;background:rgba(231,76,60,.1);border:1px solid var(--err);border-radius:8px;padding:13px;margin-top:12px;font-size:0.85rem;color:var(--err);}
+.btn-cam{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:13px;border:none;border-radius:8px;background:var(--acc);color:#0f1117;font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;font-weight:800;cursor:pointer;transition:all .18s;margin-bottom:9px;}
+.btn-cam:hover{background:var(--acc2);}
+.btn-cam-stop{background:var(--surf2);color:var(--err);border:1px solid var(--err);}
+/* TOAST */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ok);color:#fff;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1rem;padding:10px 22px;border-radius:7px;transition:transform .3s ease;z-index:999;pointer-events:none;white-space:nowrap;}
+#toast.show{transform:translateX(-50%) translateY(0);}
+/* PRINT */
+@media print{body>*:not(#print-area){display:none!important;}#print-area{display:block!important;}@page{margin:12mm;}}
+#print-area{display:none;font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:20px;}
+.pt{font-size:18px;font-weight:900;text-align:center;background:#f5a623;padding:8px;border-radius:5px;margin-bottom:10px;letter-spacing:2px;}
+.pq{text-align:center;margin:10px 0;}.pq img{width:170px;height:170px;}
+.ph{font-size:10px;color:#888;margin-bottom:3px;text-transform:uppercase;}.pd{font-size:13px;margin-bottom:12px;}
+table.pi{width:100%;border-collapse:collapse;font-size:11px;}
+table.pi th{background:#eee;padding:5px 7px;text-align:left;font-size:10px;color:#555;}
+table.pi td{padding:6px 7px;border-bottom:1px solid #eee;}
+.pest{display:inline-block;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:700;margin-bottom:10px;}
+.pest-ok{background:#d4edda;color:#155724;}.pest-pend{background:#fff3cd;color:#856404;}
+.pf{text-align:center;font-size:9px;color:#aaa;margin-top:12px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hico">📦</div>
+  <div>
+    <h1>CONTROL DE PALLETS</h1>
+    <span>Registro · Historial · QR · Lectura</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('tab-reg',this)">📋 Registro</button>
+  <button class="tab-btn"        onclick="showTab('tab-hist',this)">🗂 Historial</button>
+  <button class="tab-btn"        onclick="showTab('tab-scan',this)">📷 Leer QR</button>
+</div>
+
+<!-- ══ REGISTRO ══ -->
+<div id="tab-reg" class="tab-content active">
+  <div class="card">
+    <div class="card-title">🏷️ Datos del Pallet</div>
+    <div class="row2">
+      <div><label>Nº de Pallet</label><input id="f-pallet" type="text" placeholder="PAL-001"></div>
+      <div><label>Fecha</label><input id="f-fecha" type="date"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ins-header">
+      <div class="card-title" style="margin-bottom:0">📦 Insumos</div>
+      <span class="ins-badge" id="ins-count">0</span>
+    </div>
+    <div id="ins-lista"></div>
+    <button class="btn btn-add" onclick="agregarInsumo()">＋ Agregar insumo</button>
+  </div>
+  <div class="revisado-box" id="revisado-box" onclick="toggleRevisado()">
+    <div class="revisado-left">
+      <span class="revisado-icon" id="rev-icon">⏳</span>
+      <div>
+        <div class="revisado-label" id="rev-label">Marcar como revisado</div>
+        <div class="revisado-sub"   id="rev-sub">El operario confirmó el conteo de insumos</div>
+      </div>
+    </div>
+    <div class="toggle"></div>
+  </div>
+  <button class="btn btn-primary" onclick="generarQR()">⚡ GENERAR QR</button>
+  <div id="qr-result-section">
+    <div class="card" style="margin-top:15px;">
+      <div class="card-title">✅ QR Generado</div>
+      <div class="qr-box">
+        <div class="pal-badge" id="badge-pal"></div>
+        <div id="estado-generado" style="margin-top:-4px;"></div>
+        <div id="qrcode"></div>
+        <div class="dsummary" id="data-summary"></div>
+        <div class="btn-row">
+          <button class="btn btn-out"   onclick="imprimirQR()">🖨️ Imprimir</button>
+          <button class="btn btn-out"   onclick="exportarPDF()">📄 PDF</button>
+          <button class="btn btn-green" onclick="descargarQRPNG()">⬇️ PNG</button>
+        </div>
+        <button class="btn btn-do" style="width:100%;justify-content:center;margin-top:4px;" onclick="limpiarForm()">🗑 Nuevo pallet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HISTORIAL ══ -->
+<div id="tab-hist" class="tab-content">
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;flex-wrap:wrap;gap:9px;">
+      <div class="card-title" style="margin-bottom:0">🗂 Pallets registrados <span id="hist-total" style="color:var(--muted);font-size:0.82rem;font-weight:400;"></span></div>
+      <div style="display:flex;gap:7px;">
+        <button class="btn btn-green" onclick="exportarExcel()">📊 Excel</button>
+        <button class="btn btn-do"    onclick="confirmarLimpiar()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div class="search-bar">
+      <span class="search-icon">🔍</span>
+      <input id="hist-search" type="text" placeholder="Buscar por pallet o insumo…" oninput="renderHistorial()">
+    </div>
+    <div id="hist-lista"></div>
+  </div>
+</div>
+
+<!-- ══ LEER QR ══ -->
+<div id="tab-scan" class="tab-content">
+  <div class="card">
+    <div class="card-title">📷 Leer QR del Pallet</div>
+    <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px;">Apuntá la cámara al QR pegado en el pallet. Se lee automáticamente.</p>
+    <button class="btn-cam" id="btn-iniciar" onclick="iniciarScanner()">📷 INICIAR CÁMARA</button>
+    <button class="btn-cam btn-cam-stop" id="btn-detener" style="display:none;" onclick="detenerScanner()">⏹ DETENER CÁMARA</button>
+    <div id="reader"></div>
+    <div class="scan-err-box" id="scan-err-box"></div>
+  </div>
+  <div class="scan-result-box" id="scan-result-box">
+    <div class="card">
+      <div class="result-ok">
+        <div class="ok-ico">✓</div>
+        <div class="result-ok-txt">QR leído correctamente</div>
+      </div>
+      <div class="scan-pal-num" id="scan-pal-num"></div>
+      <div id="scan-body"></div>
+      <button class="btn-cam" style="margin-top:14px;" onclick="nuevoScan()">📷 LEER OTRO QR</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="cerrarModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title"></span>
+      <button class="modal-close" onclick="cerrarModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- PRINT -->
+<div id="print-area">
+  <div class="pt" id="p-pallet"></div>
+  <div id="p-estado-print"></div>
+  <div class="pq" id="p-qr"></div>
+  <div class="ph">Fecha</div><div class="pd" id="p-fecha"></div>
+  <div class="ph">Insumos</div>
+  <table class="pi"><thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th><th>Unidad</th></tr></thead><tbody id="p-insumos"></tbody></table>
+  <div class="pf" id="p-footer"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const SK='pallets_v3';
+function cargar(){try{return JSON.parse(localStorage.getItem(SK))||[];}catch{return[];}}
+function guardar(d){localStorage.setItem(SK,JSON.stringify(d));}
+
+let insumos=[],palletData={},idCnt=0,revisado=false;
+let html5QrScanner=null;
+
+window.addEventListener('load',()=>{
+  document.getElementById('f-fecha').value=hoy();
+  agregarInsumo();
+  renderHistorial();
+});
+
+function hoy(){return new Date().toISOString().split('T')[0];}
+function fmtF(f){if(!f)return'—';const[y,m,d]=f.split('-');return`${d}/${m}/${y}`;}
+function fmtDT(iso){if(!iso)return'—';return new Date(iso).toLocaleString('es-AR');}
+
+function showTab(id,btn){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='tab-hist') renderHistorial();
+  if(id!=='tab-scan') detenerScanner();
+}
+
+// ── REVISADO ──
+function toggleRevisado(){
+  revisado=!revisado;
+  const box=document.getElementById('revisado-box');
+  if(revisado){
+    box.classList.add('checked');
+    document.getElementById('rev-icon').textContent='✅';
+    document.getElementById('rev-label').textContent='Revisado';
+    document.getElementById('rev-sub').textContent=`Confirmado el ${new Date().toLocaleString('es-AR')}`;
+  }else{
+    box.classList.remove('checked');
+    document.getElementById('rev-icon').textContent='⏳';
+    document.getElementById('rev-label').textContent='Marcar como revisado';
+    document.getElementById('rev-sub').textContent='El operario confirmó el conteo de insumos';
+  }
+}
+
+// ── INSUMOS ──
+function agregarInsumo(){
+  const id=++idCnt;
+  insumos.push({id,codigo:'',nombre:'',cantidad:'',unidad:''});
+  renderInsumos();
+  setTimeout(()=>{const el=document.getElementById('ins-'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'});},100);
+}
+function eliminarInsumo(id){
+  if(insumos.length===1){toast('⚠️ Debe haber al menos un insumo','#e74c3c');return;}
+  insumos=insumos.filter(i=>i.id!==id);renderInsumos();
+}
+function upd(id,campo,val){const i=insumos.find(x=>x.id===id);if(i)i[campo]=val;}
+function renderInsumos(){
+  document.getElementById('ins-count').textContent=insumos.length;
+  document.getElementById('ins-lista').innerHTML=insumos.map((ins,idx)=>`
+    <div class="ins-item" id="ins-${ins.id}">
+      <span class="ins-num">INSUMO ${idx+1}</span>
+      <button class="btn-rm" onclick="eliminarInsumo(${ins.id})">✕</button>
+      <div class="ins-grid">
+        <div><label>Código</label><input type="text" placeholder="INS-042" value="${ins.codigo}" oninput="upd(${ins.id},'codigo',this.value)"></div>
+        <div><label>Unidad</label><input type="text" placeholder="kg, L…" value="${ins.unidad}" oninput="upd(${ins.id},'unidad',this.value)"></div>
+        <div class="s2"><label>Descripción</label><input type="text" placeholder="Nombre del insumo" value="${ins.nombre}" oninput="upd(${ins.id},'nombre',this.value)"></div>
+        <div class="s2"><label>Cantidad</label><input type="number" placeholder="0" min="0" step="any" value="${ins.cantidad}" oninput="upd(${ins.id},'cantidad',this.value)"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ── GENERAR QR ──
+function generarQR(){
+  const pallet=document.getElementById('f-pallet').value.trim();
+  const fecha=document.getElementById('f-fecha').value;
+  if(!pallet||!fecha){toast('⚠️ Completá Nº de pallet y fecha','#e74c3c');return;}
+  const validos=insumos.filter(i=>i.codigo.trim()&&i.nombre.trim()&&i.cantidad.toString().trim());
+  if(!validos.length){toast('⚠️ Completá al menos un insumo','#e74c3c');return;}
+  const revTS=revisado?new Date().toISOString():null;
+  palletData={pallet,fecha,insumos:validos,revisado,revisadoTS:revTS};
+  let hist=cargar();
+  const idx=hist.findIndex(p=>p.pallet===pallet);
+  const entry={...palletData,registrado:new Date().toISOString()};
+  if(idx>=0)hist[idx]=entry;else hist.unshift(entry);
+  guardar(hist);
+  const qrTxt=JSON.stringify({PAL:pallet,FECHA:fecha,REV:revisado?'1':'0',REV_TS:revTS||'',INS:validos.map(i=>({C:i.codigo,D:i.nombre,Q:i.cantidad,U:i.unidad}))});
+  const qrEl=document.getElementById('qrcode');
+  qrEl.innerHTML='';
+  new QRCode(qrEl,{text:qrTxt,width:220,height:220,colorDark:'#000',colorLight:'#fff',correctLevel:QRCode.CorrectLevel.M});
+  document.getElementById('badge-pal').textContent=pallet;
+  document.getElementById('estado-generado').innerHTML=revisado
+    ?`<span class="estado-badge estado-ok">✅ Revisado · ${fmtDT(revTS)}</span>`
+    :`<span class="estado-badge estado-pend">⏳ Pendiente de revisión</span>`;
+  document.getElementById('data-summary').innerHTML=buildSummaryHTML(pallet,fecha,validos,revisado,revTS);
+  const sec=document.getElementById('qr-result-section');
+  sec.style.display='block';
+  setTimeout(()=>sec.scrollIntoView({behavior:'smooth',block:'start'}),80);
+  toast('✓ QR generado y guardado');
+}
+
+function buildSummaryHTML(pallet,fecha,ins,rev,revTS){
+  return`
+    <div class="drow"><span class="dlbl">Nº Pallet</span><span class="dval">${pallet}</span></div>
+    <div class="drow"><span class="dlbl">Fecha</span><span class="dval">${fmtF(fecha)}</span></div>
+    <div class="drow"><span class="dlbl">Estado</span><span class="dval">
+      ${rev?`<span class="estado-badge estado-ok">✅ Revisado</span>`:`<span class="estado-badge estado-pend">⏳ Pendiente</span>`}
+    </span></div>
+    ${rev&&revTS?`<div class="drow"><span class="dlbl">Revisado el</span><span class="dval">${fmtDT(revTS)}</span></div>`:''}
+    <div class="drow" style="flex-direction:column;gap:8px;">
+      <span class="dlbl" style="width:auto;">Insumos (${ins.length})</span>
+      <table class="ins-table">
+        <thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th><th>Unidad</th></tr></thead>
+        <tbody>${ins.map(i=>`<tr><td><span class="tag-cod">${i.codigo}</span></td><td>${i.nombre}</td><td>${i.cantidad}</td><td>${i.unidad||'—'}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+function descargarQRPNG(){
+  const c=document.querySelector('#qrcode canvas');
+  const im=document.querySelector('#qrcode img');
+  if(!c&&!im){toast('⚠️ Generá el QR primero','#e74c3c');return;}
+  const src=c?c.toDataURL('image/png'):im.src;
+  const a=document.createElement('a');
+  a.href=src;
+  a.download=`QR_${palletData.pallet}_${palletData.fecha}.png`;
+  a.click();
+  toast('✓ Imagen del QR descargada');
+}
+
+function imprimirQR(){
+  const c=document.querySelector('#qrcode canvas');
+  const im=document.querySelector('#qrcode img');
+  const src=c?c.toDataURL():(im?im.src:'');
+  document.getElementById('p-pallet').textContent=palletData.pallet;
+  document.getElementById('p-estado-print').innerHTML=palletData.revisado
+    ?`<span class="pest pest-ok">✅ REVISADO · ${fmtDT(palletData.revisadoTS)}</span>`
+    :`<span class="pest pest-pend">⏳ PENDIENTE DE REVISIÓN</span>`;
+  document.getElementById('p-qr').innerHTML=`<img src="${src}">`;
+  document.getElementById('p-fecha').textContent=fmtF(palletData.fecha);
+  document.getElementById('p-insumos').innerHTML=palletData.insumos.map(i=>`<tr><td>${i.codigo}</td><td>${i.nombre}</td><td>${i.cantidad}</td><td>${i.unidad||'—'}</td></tr>`).join('');
+  document.getElementById('p-footer').textContent=`Impreso: ${new Date().toLocaleString('es-AR')}`;
+  window.print();
+}
+
+async function exportarPDF(){
+  const{jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'mm',format:'a5'});
+  const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  const c=document.querySelector('#qrcode canvas');
+  const im=document.querySelector('#qrcode img');
+  const qrSrc=c?c.toDataURL('image/png'):(im?im.src:null);
+  doc.setFillColor(245,245,245);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(245,166,35);doc.rect(0,0,W,20,'F');
+  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(15,17,23);
+  doc.text('CONTROL DE PALLETS',W/2,13,{align:'center'});
+  doc.setFillColor(30,33,50);doc.roundedRect(8,23,W-16,13,3,3,'F');
+  doc.setFontSize(13);doc.setTextColor(245,166,35);
+  doc.text(palletData.pallet,W/2,31.5,{align:'center'});
+  const ec=palletData.revisado?[46,204,113]:[245,166,35];
+  doc.setFillColor(...ec);doc.roundedRect(8,39,W-16,10,2,2,'F');
+  doc.setFontSize(9);doc.setTextColor(15,17,23);doc.setFont('helvetica','bold');
+  doc.text(palletData.revisado?`REVISADO  ${fmtDT(palletData.revisadoTS)}`:'PENDIENTE DE REVISION',W/2,45.5,{align:'center'});
+  doc.setFontSize(8);doc.setTextColor(100,110,140);doc.setFont('helvetica','normal');
+  doc.text(`Fecha: ${fmtF(palletData.fecha)}`,W/2,55,{align:'center'});
+  let ty=60;
+  if(qrSrc){doc.addImage(qrSrc,'PNG',(W-46)/2,58,46,46);ty=108;}
+  doc.setFillColor(30,33,50);doc.rect(8,ty,W-16,8,'F');
+  doc.setFontSize(8);doc.setTextColor(245,166,35);doc.setFont('helvetica','bold');
+  const cx=[10,38,108,124];
+  ['CÓDIGO','DESCRIPCIÓN','CANT.','UNIDAD'].forEach((h,i)=>doc.text(h,cx[i],ty+5.5));
+  doc.setFont('helvetica','normal');
+  palletData.insumos.forEach((ins,i)=>{
+    const y=ty+13+i*10;
+    if(i%2===0){doc.setFillColor(228,228,228);doc.rect(8,y-4,W-16,9,'F');}
+    doc.setTextColor(30,33,50);doc.setFontSize(8);
+    doc.text(ins.codigo,cx[0],y+1);
+    doc.text(ins.nombre.length>30?ins.nombre.slice(0,29)+'…':ins.nombre,cx[1],y+1);
+    doc.text(String(ins.cantidad),cx[2],y+1);
+    doc.text(ins.unidad||'—',cx[3],y+1);
+  });
+  doc.setFontSize(7);doc.setTextColor(160,160,160);
+  doc.text(`Generado: ${new Date().toLocaleString('es-AR')}`,W/2,H-5,{align:'center'});
+  doc.save(`pallet_${palletData.pallet}_${palletData.fecha}.pdf`);
+  toast('✓ PDF guardado');
+}
+
+function limpiarForm(){
+  document.getElementById('f-pallet').value='';
+  document.getElementById('f-fecha').value=hoy();
+  insumos=[];idCnt=0;revisado=false;
+  document.getElementById('revisado-box').classList.remove('checked');
+  document.getElementById('rev-icon').textContent='⏳';
+  document.getElementById('rev-label').textContent='Marcar como revisado';
+  document.getElementById('rev-sub').textContent='El operario confirmó el conteo de insumos';
+  agregarInsumo();
+  document.getElementById('qr-result-section').style.display='none';
+  document.getElementById('qrcode').innerHTML='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── HISTORIAL ──
+function renderHistorial(){
+  const hist=cargar();
+  const q=(document.getElementById('hist-search').value||'').toLowerCase();
+  const fil=hist.filter(p=>{
+    if(!q)return true;
+    if(p.pallet.toLowerCase().includes(q))return true;
+    return p.insumos.some(i=>i.codigo.toLowerCase().includes(q)||i.nombre.toLowerCase().includes(q));
+  });
+  document.getElementById('hist-total').textContent=`(${hist.length} pallet${hist.length!==1?'s':''})`;
+  if(!fil.length){
+    document.getElementById('hist-lista').innerHTML=`<div class="hist-empty">${hist.length?'Sin resultados':'No hay pallets registrados aún'}</div>`;
+    return;
+  }
+  document.getElementById('hist-lista').innerHTML=fil.map(p=>`
+    <div class="hist-item ${p.revisado?'revisado':'pendiente'}" onclick="verDetalle('${p.pallet}')">
+      <div class="hist-top">
+        <span class="hist-pal">📦 ${p.pallet}</span>
+        <div style="display:flex;align-items:center;gap:7px;">
+          ${p.revisado?`<span class="estado-badge estado-ok" style="font-size:.75rem;padding:3px 9px;">✅ Revisado</span>`:`<span class="estado-badge estado-pend" style="font-size:.75rem;padding:3px 9px;">⏳ Pendiente</span>`}
+          <span class="hist-date">${fmtF(p.fecha)}</span>
+        </div>
+      </div>
+      <div class="hist-tags">${p.insumos.map(i=>`<span class="hist-tag">${i.codigo} · ${i.nombre} · ${i.cantidad}${i.unidad?' '+i.unidad:''}</span>`).join('')}</div>
+    </div>`).join('');
+}
+
+function verDetalle(palletNum){
+  const p=cargar().find(x=>x.pallet===palletNum);
+  if(!p)return;
+  document.getElementById('modal-title').textContent=`📦 ${p.pallet}`;
+  document.getElementById('modal-body').innerHTML=`
+    <div class="dsummary" style="margin-bottom:13px;">
+      <div class="drow"><span class="dlbl">Nº Pallet</span><span class="dval">${p.pallet}</span></div>
+      <div class="drow"><span class="dlbl">Fecha</span><span class="dval">${fmtF(p.fecha)}</span></div>
+      <div class="drow"><span class="dlbl">Estado</span><span class="dval">${p.revisado?`<span class="estado-badge estado-ok">✅ Revisado</span>`:`<span class="estado-badge estado-pend">⏳ Pendiente</span>`}</span></div>
+      ${p.revisado&&p.revisadoTS?`<div class="drow"><span class="dlbl">Revisado el</span><span class="dval">${fmtDT(p.revisadoTS)}</span></div>`:''}
+      <div class="drow"><span class="dlbl">Registrado</span><span class="dval">${fmtDT(p.registrado)}</span></div>
+    </div>
+    <div style="font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:7px;">Insumos (${p.insumos.length})</div>
+    <table class="ins-table" style="width:100%;"><thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th><th>Unidad</th></tr></thead>
+    <tbody>${p.insumos.map(i=>`<tr><td><span class="tag-cod">${i.codigo}</span></td><td>${i.nombre}</td><td>${i.cantidad}</td><td>${i.unidad||'—'}</td></tr>`).join('')}</tbody></table>
+    <button class="btn btn-do" style="width:100%;justify-content:center;margin-top:14px;" onclick="eliminarPallet('${p.pallet}')">🗑 Eliminar pallet</button>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function cerrarModal(e){if(!e||e.target===document.getElementById('modal-overlay'))document.getElementById('modal-overlay').classList.remove('open');}
+function eliminarPallet(num){
+  if(!confirm(`¿Eliminar el pallet ${num}?`))return;
+  guardar(cargar().filter(p=>p.pallet!==num));
+  document.getElementById('modal-overlay').classList.remove('open');
+  renderHistorial();toast('✓ Pallet eliminado');
+}
+function confirmarLimpiar(){if(!confirm('¿Limpiar TODO el historial?'))return;guardar([]);renderHistorial();toast('Historial limpiado');}
+
+// ── EXCEL ──
+function exportarExcel(){
+  const hist=cargar();
+  if(!hist.length){toast('No hay datos para exportar','#e74c3c');return;}
+  const rows=[];
+  hist.forEach(p=>{p.insumos.forEach(ins=>{rows.push({'Nº Pallet':p.pallet,'Fecha':fmtF(p.fecha),'Estado':p.revisado?'Revisado':'Pendiente','Fecha Revisión':p.revisadoTS?fmtDT(p.revisadoTS):'','Código Insumo':ins.codigo,'Descripción':ins.nombre,'Cantidad':ins.cantidad,'Unidad':ins.unidad||'','Registrado':fmtDT(p.registrado)});});});
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws['!cols']=[{wch:14},{wch:12},{wch:12},{wch:22},{wch:16},{wch:32},{wch:12},{wch:10},{wch:22}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Detalle');
+  const res=hist.map(p=>({'Nº Pallet':p.pallet,'Fecha':fmtF(p.fecha),'Estado':p.revisado?'Revisado':'Pendiente','Fecha Revisión':p.revisadoTS?fmtDT(p.revisadoTS):'','Cant. Insumos':p.insumos.length,'Insumos':p.insumos.map(i=>`${i.codigo} - ${i.nombre} (${i.cantidad}${i.unidad?' '+i.unidad:''})`).join(' | '),'Registrado':fmtDT(p.registrado)}));
+  const ws2=XLSX.utils.json_to_sheet(res);
+  ws2['!cols']=[{wch:14},{wch:12},{wch:12},{wch:22},{wch:14},{wch:60},{wch:22}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Resumen');
+  XLSX.writeFile(wb,`pallets_${hoy()}.xlsx`);
+  toast('✓ Excel exportado');
+}
+
+// ── SCANNER con html5-qrcode ──
+function iniciarScanner(){
+  document.getElementById('scan-err-box').style.display='none';
+  document.getElementById('scan-result-box').style.display='none';
+  document.getElementById('btn-iniciar').style.display='none';
+  document.getElementById('btn-detener').style.display='flex';
+
+  html5QrScanner=new Html5Qrcode('reader');
+
+  Html5Qrcode.getCameras().then(cameras=>{
+    if(!cameras||cameras.length===0){
+      mostrarErrScanner('No se encontró ninguna cámara.');
+      return;
+    }
+    // Preferir cámara trasera
+    const cam=cameras.find(c=>/back|rear|environment/i.test(c.label))||cameras[cameras.length-1];
+    html5QrScanner.start(
+      cam.id,
+      {fps:10,qrbox:{width:250,height:250},aspectRatio:1.0},
+      (txt)=>{ onQRLeido(txt); },
+      ()=>{}
+    ).catch(err=>mostrarErrScanner('No se pudo acceder a la cámara. Verificá los permisos. ('+err+')'));
+  }).catch(err=>mostrarErrScanner('Error al iniciar cámara: '+err));
+}
+
+function detenerScanner(){
+  if(html5QrScanner){
+    html5QrScanner.stop().then(()=>{
+      html5QrScanner.clear();
+      html5QrScanner=null;
+    }).catch(()=>{html5QrScanner=null;});
+  }
+  document.getElementById('btn-iniciar').style.display='flex';
+  document.getElementById('btn-detener').style.display='none';
+  document.getElementById('reader').innerHTML='';
+}
+
+function mostrarErrScanner(msg){
+  detenerScanner();
+  const el=document.getElementById('scan-err-box');
+  el.textContent='⚠️ '+msg;
+  el.style.display='block';
+}
+
+function onQRLeido(txt){
+  detenerScanner();
+  let html='',palNum='';
+  try{
+    const raw=JSON.parse(txt);
+    const ins=raw.INS||[];
+    const esRev=raw.REV==='1';
+    palNum=raw.PAL||'—';
+    html=`
+      <div class="dsummary" style="margin-bottom:10px;">
+        <div class="drow"><span class="dlbl">Nº Pallet</span><span class="dval">${raw.PAL||'—'}</span></div>
+        <div class="drow"><span class="dlbl">Fecha</span><span class="dval">${fmtF(raw.FECHA)}</span></div>
+        <div class="drow"><span class="dlbl">Estado</span><span class="dval">
+          ${esRev?`<span class="estado-badge estado-ok">✅ Revisado</span>`:`<span class="estado-badge estado-pend">⏳ Pendiente</span>`}
+        </span></div>
+        ${esRev&&raw.REV_TS?`<div class="drow"><span class="dlbl">Revisado el</span><span class="dval">${fmtDT(raw.REV_TS)}</span></div>`:''}
+      </div>
+      <div style="font-size:.74rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px;">Insumos (${ins.length})</div>
+      <div class="dsummary">
+        <table class="ins-table">
+          <thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th><th>Unidad</th></tr></thead>
+          <tbody>${ins.map(i=>`<tr><td><span class="tag-cod">${i.C||'—'}</span></td><td>${i.D||'—'}</td><td>${i.Q||'—'}</td><td>${i.U||'—'}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+  }catch{
+    palNum='QR Leído';
+    html=`<div class="dsummary"><div class="drow"><span class="dlbl">Contenido</span><span class="dval" style="word-break:break-all;">${txt}</span></div></div>`;
+  }
+  document.getElementById('scan-pal-num').textContent=palNum;
+  document.getElementById('scan-body').innerHTML=html;
+  document.getElementById('scan-result-box').style.display='block';
+  document.getElementById('scan-result-box').scrollIntoView({behavior:'smooth',block:'start'});
+  toast('✓ QR leído correctamente');
+}
+
+function nuevoScan(){
+  document.getElementById('scan-result-box').style.display='none';
+  iniciarScanner();
+}
+
+// ── TOAST ──
+function toast(msg,color='#2ecc71'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.background=color;
+  t.classList.add('show');clearTimeout(t._to);
+  t._to=setTimeout(()=>t.classList.remove('show'),2800);
+}
+</script>
+</body>
+</html>
